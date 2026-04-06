@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Flutter Dev Pipeline – AfrozX Workflow</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #21253a;
+    --border: #2e3350;
+    --accent: #5c6ef8;
+    --accent2: #7b8cff;
+    --green: #2ecc8e;
+    --yellow: #f5c542;
+    --red: #f05a5a;
+    --purple: #b57bee;
+    --cyan: #40d4e8;
+    --text: #e4e8ff;
+    --muted: #7b82a8;
+    --card-radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    padding: 32px 20px 60px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  .header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #5c6ef8, #b57bee, #40d4e8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+  .header p { color: var(--muted); font-size: 0.95rem; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #1e2640; border: 1px solid var(--border);
+    border-radius: 20px; padding: 4px 14px;
+    font-size: 0.8rem; color: var(--green);
+    margin-top: 10px;
+  }
+  .badge .dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── Layout: left pipeline + right detail panel ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 28px;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  @media(max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .detail-panel { order: -1; }
+  }
+
+  /* ── Pipeline column ── */
+  .pipeline { display: flex; flex-direction: column; gap: 0; }
+
+  /* Connector line */
+  .connector {
+    width: 2px;
+    height: 28px;
+    background: linear-gradient(to bottom, var(--accent), var(--accent2));
+    margin: 0 auto;
+    opacity: .5;
+    position: relative;
+  }
+  .connector.branch {
+    height: 0;
+  }
+
+  /* Phase card */
+  .phase {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 20px 22px;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s, transform .15s;
+    position: relative;
+  }
+  .phase:hover {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 3px rgba(92,110,248,.15);
+    transform: translateY(-1px);
+  }
+  .phase.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(92,110,248,.25);
+  }
+
+  .phase-header {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .phase-icon {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+  }
+  .phase-meta { flex: 1; }
+  .phase-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 2px; }
+  .phase-title { font-size: 1rem; font-weight: 600; color: var(--text); }
+  .phase-desc { font-size: 0.83rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+
+  .status-pill {
+    padding: 3px 10px; border-radius: 20px; font-size: .72rem; font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Parallel row for logicAgent + UIAgent */
+  .parallel-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 0;
+  }
+  .parallel-label {
+    text-align: center; font-size: .75rem; color: var(--muted);
+    margin: 6px 0 4px;
+  }
+
+  /* Decision diamond wrapper */
+  .decision-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+  }
+  .diamond-outer {
+    width: 80px; height: 80px;
+    background: var(--surface2);
+    border: 1.5px solid var(--yellow);
+    transform: rotate(45deg);
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: box-shadow .2s, transform .15s;
+    margin: 0 auto;
+  }
+  .diamond-outer:hover, .diamond-outer.active {
+    box-shadow: 0 0 0 4px rgba(245,197,66,.25);
+    transform: rotate(45deg) scale(1.05);
+  }
+  .diamond-inner {
+    transform: rotate(-45deg);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .diamond-label {
+    font-size: .8rem; font-weight: 600; color: var(--yellow);
+    margin-top: 10px; text-align: center;
+  }
+  .diamond-sub {
+    font-size: .72rem; color: var(--muted);
+    text-align: center; margin-top: 3px;
+  }
+  .branch-paths {
+    display: flex; justify-content: space-between;
+    width: 75%; margin: 8px auto 0;
+    font-size: .72rem; color: var(--muted);
+    position: relative;
+  }
+  .branch-paths::before {
+    content: '';
+    position: absolute;
+    top: -8px; left: 25%; right: 25%;
+    height: 1px; background: var(--border);
+  }
+  .branch-path-left { color: var(--red); font-weight: 600; }
+  .branch-path-right { color: var(--green); font-weight: 600; }
+
+  /* ── Detail Panel ── */
+  .detail-panel {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+  .detail-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 22px;
+    min-height: 300px;
+    transition: border-color .2s;
+  }
+  .detail-card.active { border-color: var(--accent); }
+  .detail-title {
+    font-size: 1.05rem; font-weight: 700; margin-bottom: 4px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .detail-subtitle { font-size: .8rem; color: var(--muted); margin-bottom: 16px; }
+  .detail-body { font-size: .85rem; line-height: 1.7; color: #c5caed; }
+  .detail-body ul { padding-left: 18px; }
+  .detail-body li { margin-bottom: 5px; }
+  .detail-body .tag {
+    display: inline-block; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 1px 8px; font-size: .75rem; margin: 2px 2px 2px 0;
+  }
+  .detail-body .tag.green { border-color: var(--green); color: var(--green); }
+  .detail-body .tag.yellow { border-color: var(--yellow); color: var(--yellow); }
+  .detail-body .tag.red { border-color: var(--red); color: var(--red); }
+  .detail-body .tag.purple { border-color: var(--purple); color: var(--purple); }
+  .detail-body .tag.cyan { border-color: var(--cyan); color: var(--cyan); }
+  .detail-body .tag.accent { border-color: var(--accent); color: var(--accent2); }
+  .detail-body strong { color: var(--text); }
+  .detail-placeholder { color: var(--muted); font-size: .9rem; text-align: center; margin-top: 60px; }
+
+  /* Legend */
+  .legend {
+    margin-top: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 16px 18px;
+  }
+  .legend h4 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 12px; }
+  .legend-items { display: flex; flex-direction: column; gap: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: .82rem; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Schedule bar */
+  .schedule-bar {
+    max-width: 1180px;
+    margin: 0 auto 28px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    display: flex; align-items: center; gap: 18px;
+    flex-wrap: wrap;
+  }
+  .schedule-item { display: flex; align-items: center; gap: 7px; font-size: .83rem; }
+  .schedule-item .icon { font-size: 1rem; }
+  .schedule-item .val { color: var(--text); font-weight: 600; }
+  .schedule-item .lbl { color: var(--muted); }
+  .sep { width: 1px; height: 20px; background: var(--border); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🚀 Flutter Dev Pipeline</h1>
+  <p>AfrozX Automated Development Orchestration</p>
+  <div class="badge"><span class="dot"></span> ACTIVE — Runs weekdays at 07:02 AM</div>
+</div>
+
+<!-- Schedule bar -->
+<div class="schedule-bar">
+  <div class="schedule-item"><span class="icon">⏰</span><span class="lbl">Schedule:</span><span class="val">Mon–Fri @ 07:02 AM</span></div>
+  <div class="sep"></div>
+  <div class="schedule-item"><span class="icon">📅</span><span class="lbl">Next Run:</span><span class="val">Tue Apr 7, 2026</span></div>
+  <div class="sep"></div>
+  <div class="schedule-item"><span class="icon">✅</span><span class="lbl">Last Run:</span><span class="val">Mon Apr 6 — No qualifying tickets</span></div>
+  <div class="sep"></div>
+  <div class="schedule-item"><span class="icon">🤖</span><span class="lbl">Agents:</span><span class="val">AfrozX · AfrozCaragentX · logicAgent · UIAgent</span></div>
+</div>
+
+<div class="layout">
+  <!-- Pipeline column -->
+  <div class="pipeline" id="pipeline">
+
+    <!-- TRIGGER -->
+    <div class="phase" data-id="trigger" onclick="select('trigger')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#1e2640,#2e3a60)">⏰</div>
+        <div class="phase-meta">
+          <div class="phase-label">Trigger</div>
+          <div class="phase-title">Scheduled Pipeline Start</div>
+        </div>
+        <span class="status-pill" style="background:#1a3a2a;color:#2ecc8e">ACTIVE</span>
+      </div>
+      <div class="phase-desc">Cron fires at 07:02 AM Mon–Fri. AfrozX agent spins up with full workspace context and begins Phase 1.</div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 1 -->
+    <div class="phase" data-id="phase1" onclick="select('phase1')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#1e2040,#2c3060)">📋</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 1</div>
+          <div class="phase-title">Daily Plan Scan</div>
+        </div>
+        <span class="status-pill" style="background:#1a2040;color:#5c6ef8">AfrozX</span>
+      </div>
+      <div class="phase-desc">Read Daily_Plan_YYYY-MM-DD.md → fall back to Jira API. Identify tickets in "To Do" or "In Progress".</div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- DECISION: tickets found? -->
+    <div class="decision-wrap">
+      <div class="diamond-outer" id="d-tickets" onclick="select('decision1')">
+        <div class="diamond-inner">🎫</div>
+      </div>
+      <div class="diamond-label">Qualifying Tickets?</div>
+      <div class="diamond-sub">To Do / In Progress</div>
+      <div class="branch-paths">
+        <span class="branch-path-left">⬅ None → Notify</span>
+        <span class="branch-path-right">✅ Found → Phase 2 ➡</span>
+      </div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 2 -->
+    <div class="phase" data-id="phase2" onclick="select('phase2')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#2a1a40,#3d2060)">🎯</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 2</div>
+          <div class="phase-title">Delegate to AfrozCaragentX</div>
+        </div>
+        <span class="status-pill" style="background:#1a2040;color:#5c6ef8">AfrozX</span>
+      </div>
+      <div class="phase-desc">AfrozX packages each qualifying ticket with full context — description, ACs, Figma links, Confluence docs — and hands off to coordinator agent.</div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 3: PARALLEL AGENTS -->
+    <div class="phase" data-id="phase3" onclick="select('phase3')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#1a2a3a,#1e3d50)">⚙️</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 3 — Parallel Execution</div>
+          <div class="phase-title">AfrozCaragentX Coordinates Dev Work</div>
+        </div>
+        <span class="status-pill" style="background:#1a3040;color:#40d4e8">Coordinator</span>
+      </div>
+      <div class="phase-desc">AfrozCaragentX breaks the ticket into tasks, then spawns two specialists in parallel:</div>
+    </div>
+
+    <div class="parallel-label">Parallel sub-agents spawned simultaneously ↓</div>
+
+    <div class="parallel-row">
+      <div class="phase" data-id="logic" onclick="select('logic')">
+        <div class="phase-header">
+          <div class="phase-icon" style="background:linear-gradient(135deg,#1a2a1a,#1e4020);font-size:1rem">🧠</div>
+          <div class="phase-meta">
+            <div class="phase-label">Sub-Agent</div>
+            <div class="phase-title">logicAgent</div>
+          </div>
+        </div>
+        <div class="phase-desc" style="margin-top:8px">Backend · API · Business logic · Repositories · Services</div>
+      </div>
+      <div class="phase" data-id="ui" onclick="select('ui')">
+        <div class="phase-header">
+          <div class="phase-icon" style="background:linear-gradient(135deg,#2a1a2a,#40204a);font-size:1rem">🎨</div>
+          <div class="phase-meta">
+            <div class="phase-label">Sub-Agent</div>
+            <div class="phase-title">UIAgent</div>
+          </div>
+        </div>
+        <div class="phase-desc" style="margin-top:8px">Screens · Widgets · Figma implementation · UX flows</div>
+      </div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 4: QA LOOP -->
+    <div class="phase" data-id="phase4" onclick="select('phase4')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#2a2a1a,#40401a)">🔁</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 4 — QA Review Loop</div>
+          <div class="phase-title">AfrozCaragentX Quality Gate</div>
+        </div>
+        <span class="status-pill" style="background:#2a2500;color:#f5c542">Up to 5 iterations</span>
+      </div>
+      <div class="phase-desc">AfrozCaragentX reviews output from both agents. Fails → requests fixes and re-runs. Passes → marks ✅ APPROVED and proceeds.</div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- DECISION: QA pass? -->
+    <div class="decision-wrap">
+      <div class="diamond-outer" id="d-qa" onclick="select('decision2')" style="border-color:var(--yellow)">
+        <div class="diamond-inner">🛡️</div>
+      </div>
+      <div class="diamond-label">QA Approved?</div>
+      <div class="diamond-sub">≤ 5 iterations</div>
+      <div class="branch-paths">
+        <span class="branch-path-left">⬅ Fail → Re-run</span>
+        <span class="branch-path-right">✅ Pass → Phase 5 ➡</span>
+      </div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 5: AfrozX FINAL REVIEW -->
+    <div class="phase" data-id="phase5" onclick="select('phase5')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#1a1040,#2a1860)">🔍</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 5</div>
+          <div class="phase-title">AfrozX Final Spot-Check</div>
+        </div>
+        <span class="status-pill" style="background:#1a1040;color:#b57bee">AfrozX</span>
+      </div>
+      <div class="phase-desc">AfrozX verifies: branch naming conventions, no debug code left in, zero flutter analyze issues, clean commit history.</div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 6: REPORTS -->
+    <div class="phase" data-id="phase6" onclick="select('phase6')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#0f1a2a,#1a2d40)">📊</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 6</div>
+          <div class="phase-title">Save Reports</div>
+        </div>
+        <span class="status-pill" style="background:#102030;color:#40d4e8">Auto-saved</span>
+      </div>
+      <div class="phase-desc">Two markdown reports written to CarAgent/.claude/reports/ — Pipeline State and Daily Summary with per-agent status columns.</div>
+    </div>
+
+    <div class="connector"></div>
+
+    <!-- PHASE 7: NOTIFY -->
+    <div class="phase" data-id="phase7" onclick="select('phase7')">
+      <div class="phase-header">
+        <div class="phase-icon" style="background:linear-gradient(135deg,#1a1a0a,#2a2a10)">🔔</div>
+        <div class="phase-meta">
+          <div class="phase-label">Phase 7</div>
+          <div class="phase-title">Notify Afroz</div>
+        </div>
+        <span class="status-pill" style="background:#1a1a10;color:#f5c542">Final Step</span>
+      </div>
+      <div class="phase-desc">Afroz receives a concise daily digest: tickets processed, agent outcomes, action items, and links to both saved reports.</div>
+    </div>
+
+  </div>
+
+  <!-- Detail Panel -->
+  <div class="detail-panel">
+    <div class="detail-card" id="detail-card">
+      <div id="detail-content">
+        <div class="detail-placeholder">
+          👆 Click any step in the pipeline<br>to see its details here
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <h4>Agents</h4>
+      <div class="legend-items">
+        <div class="legend-item"><div class="legend-dot" style="background:#5c6ef8"></div><strong>AfrozX</strong> — Orchestrator & final reviewer</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#40d4e8"></div><strong>AfrozCaragentX</strong> — Coordinator & QA lead</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2ecc8e"></div><strong>logicAgent</strong> — Backend & API specialist</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#b57bee"></div><strong>UIAgent</strong> — Screen & widget specialist</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const details = {
+  trigger: {
+    icon: '⏰',
+    title: 'Scheduled Pipeline Start',
+    subtitle: 'Cron Trigger · Mon–Fri · 07:02 AM',
+    html: `
+      <ul>
+        <li><strong>Cron expression:</strong> <span class="tag accent">0 7 * * 1-5</span></li>
+        <li><strong>Jitter:</strong> ±139 s to avoid thundering-herd on shared infra</li>
+        <li><strong>Status:</strong> <span class="tag green">ENABLED</span></li>
+        <li><strong>Next run:</strong> Tue Apr 7, 2026 @ 07:02 AM</li>
+        <li><strong>Last run:</strong> Mon Apr 6, 2026 @ 07:02 AM</li>
+      </ul>
+      <br>
+      <strong>On fire:</strong> Claude spins up the AfrozX agent session with access to the CarAgent workspace folder, Jira MCP, Atlassian MCP, Bash, and file tools.`
+  },
+  phase1: {
+    icon: '📋',
+    title: 'Daily Plan Scan',
+    subtitle: 'Phase 1 · Agent: AfrozX',
+    html: `
+      <strong>Step 1:</strong> Look for <span class="tag accent">Daily_Plan_YYYY-MM-DD.md</span> in workspace root.<br><br>
+      <strong>Step 2 (fallback):</strong> If no plan file found, query Jira API via Atlassian MCP:<br>
+      <ul>
+        <li>Filter: project = CarAgent AND assignee = Afroz</li>
+        <li>Status: <span class="tag yellow">To Do</span> or <span class="tag yellow">In Progress</span></li>
+        <li>Sprint: current active sprint</li>
+      </ul>
+      <br>
+      <strong>Outcome:</strong> List of qualifying ticket IDs with metadata — title, ACs, Figma links, Confluence docs, priority, sprint deadline.`
+  },
+  decision1: {
+    icon: '🎫',
+    title: 'Qualifying Tickets Gate',
+    subtitle: 'Decision Node',
+    html: `
+      <strong>If tickets found (To Do / In Progress):</strong><br>
+      <span class="tag green">→ Continue to Phase 2</span><br><br>
+      <strong>If no tickets found:</strong><br>
+      <span class="tag red">→ Skip to Phase 7 (notify)</span><br>
+      Afroz receives a summary of all evaluated tickets with their current statuses and any suggested action items (e.g. unblock blockers, respond to reviewers).<br><br>
+      <em>Example from Apr 6:</em> 5 tickets evaluated — all in Code Review or Blocked status → pipeline skipped dev phases.`
+  },
+  phase2: {
+    icon: '🎯',
+    title: 'Delegate to AfrozCaragentX',
+    subtitle: 'Phase 2 · Agent: AfrozX → AfrozCaragentX',
+    html: `
+      AfrozX packages a full context bundle for each qualifying ticket:<br><br>
+      <ul>
+        <li>📝 Ticket description & acceptance criteria</li>
+        <li>🎨 Figma design links (if present)</li>
+        <li>📚 Confluence documentation links</li>
+        <li>🌿 Target branch & naming convention</li>
+        <li>📋 Flutter project conventions & code style</li>
+        <li>⚠️ Known blockers or dependencies</li>
+      </ul>
+      <br>
+      AfrozCaragentX is then spawned as a sub-agent with this full context and instructed to coordinate implementation.`
+  },
+  phase3: {
+    icon: '⚙️',
+    title: 'AfrozCaragentX Coordinates Dev Work',
+    subtitle: 'Phase 3 · Coordinator: AfrozCaragentX',
+    html: `
+      AfrozCaragentX analyses the ticket and decides how to split work:<br><br>
+      <span class="tag cyan">logicAgent</span> receives:<br>
+      <ul>
+        <li>Repository / data-source work</li>
+        <li>API integration & Dio HTTP calls</li>
+        <li>Business logic, use cases, state management</li>
+        <li>Unit test stubs</li>
+      </ul>
+      <br>
+      <span class="tag purple">UIAgent</span> receives:<br>
+      <ul>
+        <li>Screen scaffolding from Figma specs</li>
+        <li>Widget composition & theming</li>
+        <li>Navigation & routing</li>
+        <li>Localisation string additions</li>
+      </ul>
+      <br>
+      Both agents run <strong>in parallel</strong> to maximise speed.`
+  },
+  logic: {
+    icon: '🧠',
+    title: 'logicAgent',
+    subtitle: 'Backend & API Specialist',
+    html: `
+      <strong>Responsibilities:</strong><br>
+      <ul>
+        <li>Implements data repositories & remote sources</li>
+        <li>Writes API service methods (Dio / <span class="tag accent">_apiRequest</span> pattern)</li>
+        <li>Builds BLoC / Cubit state management</li>
+        <li>Adds unit tests for repository methods</li>
+        <li>Ensures zero <span class="tag red">flutter analyze</span> warnings</li>
+      </ul>
+      <br>
+      <strong>Output:</strong> Dart files committed to feature branch with passing <span class="tag green">flutter test</span>.`
+  },
+  ui: {
+    icon: '🎨',
+    title: 'UIAgent',
+    subtitle: 'Screen & Widget Specialist',
+    html: `
+      <strong>Responsibilities:</strong><br>
+      <ul>
+        <li>Translates Figma designs to Flutter widgets</li>
+        <li>Implements screen state variations (loading, error, empty, data)</li>
+        <li>Wires up BLoC/Cubit listeners from logicAgent</li>
+        <li>Adds localisation keys to all locale JSON files</li>
+        <li>Applies CarAgent design tokens & <span class="tag purple">CarsomeIcons</span></li>
+      </ul>
+      <br>
+      <strong>Output:</strong> Screens & widgets on the same feature branch, pixel-aligned to Figma.`
+  },
+  phase4: {
+    icon: '🔁',
+    title: 'AfrozCaragentX QA Review Loop',
+    subtitle: 'Phase 4 · Up to 5 iterations',
+    html: `
+      After both agents finish, AfrozCaragentX runs a structured review:<br><br>
+      <ul>
+        <li>✅ Acceptance criteria met?</li>
+        <li>✅ No hardcoded strings / debug prints?</li>
+        <li>✅ Correct API request pattern used?</li>
+        <li>✅ Unit tests present and passing?</li>
+        <li>✅ flutter analyze = 0 issues?</li>
+        <li>✅ UI matches Figma specs?</li>
+      </ul>
+      <br>
+      <strong>If any check fails:</strong> requests targeted fixes from the relevant agent and re-reviews.<br>
+      <strong>Max iterations:</strong> <span class="tag yellow">5</span> — if still failing after 5 rounds, escalates to AfrozX with a detailed failure report.`
+  },
+  decision2: {
+    icon: '🛡️',
+    title: 'QA Gate',
+    subtitle: 'Decision Node — AfrozCaragentX',
+    html: `
+      <strong>APPROVED:</strong> <span class="tag green">✅ APPROVED</span> signal sent to AfrozX → Phase 5 begins.<br><br>
+      <strong>NEEDS FIXES:</strong> Specific feedback sent back to <span class="tag cyan">logicAgent</span> or <span class="tag purple">UIAgent</span> → loop restarts.<br><br>
+      <strong>MAX ITERATIONS EXCEEDED:</strong> AfrozCaragentX sends a <span class="tag red">ESCALATE</span> signal to AfrozX with full failure details. AfrozX documents the blockers and notifies Afroz with action items.`
+  },
+  phase5: {
+    icon: '🔍',
+    title: 'AfrozX Final Spot-Check',
+    subtitle: 'Phase 5 · Agent: AfrozX',
+    html: `
+      AfrozX performs a final senior-level review on the approved output:<br><br>
+      <ul>
+        <li>🌿 <strong>Branch naming:</strong> follows <span class="tag accent">feature/CCA-XXX-description</span> pattern</li>
+        <li>🐛 <strong>No debug leftovers:</strong> no <code>print()</code>, <code>debugPrint()</code>, or TODO comments</li>
+        <li>🔬 <strong>Analyze gate:</strong> <span class="tag green">flutter analyze</span> must return 0 issues</li>
+        <li>📝 <strong>Commit messages:</strong> clear, scoped to ticket ID</li>
+        <li>🔒 <strong>No secrets:</strong> no API keys or credentials in code</li>
+      </ul>
+      <br>
+      If anything fails here, AfrozX self-corrects before proceeding to reports.`
+  },
+  phase6: {
+    icon: '📊',
+    title: 'Save Reports',
+    subtitle: 'Phase 6 · Auto-generated to workspace',
+    html: `
+      Two markdown files are written to <span class="tag accent">CarAgent/.claude/reports/</span>:<br><br>
+      <strong>AfrozX_PipelineState_YYYY-MM-DD.md</strong><br>
+      Full pipeline run log — agents invoked, iterations, decisions made, any escalations.<br><br>
+      <strong>AfrozX_DailySummary_YYYY-MM-DD.md</strong><br>
+      Executive summary table:<br>
+      <ul>
+        <li>Ticket | Status | logicAgent | UIAgent | AfrozCaragentX QA | AfrozX | Notes</li>
+        <li>Action items for Afroz</li>
+        <li>Links to relevant Jira tickets</li>
+      </ul>`
+  },
+  phase7: {
+    icon: '🔔',
+    title: 'Notify Afroz',
+    subtitle: 'Phase 7 · Final step',
+    html: `
+      Afroz receives a daily digest containing:<br><br>
+      <ul>
+        <li>📈 <strong>Summary:</strong> N tickets processed, N approved, N escalated</li>
+        <li>🎫 <strong>Per-ticket status</strong> with direct Jira links</li>
+        <li>⚠️ <strong>Action items</strong> requiring Afroz's attention</li>
+        <li>📄 Links to both saved report files</li>
+        <li>🕐 Next scheduled run time</li>
+      </ul>
+      <br>
+      <em>If no work was done (no qualifying tickets):</em> Afroz still gets a brief status update with all evaluated tickets and their current states.`
+  }
+};
+
+let current = null;
+
+function select(id) {
+  // Deactivate all
+  document.querySelectorAll('.phase, .diamond-outer').forEach(el => el.classList.remove('active'));
+  document.getElementById('detail-card').classList.remove('active');
+
+  // Activate selected
+  const el = document.querySelector(`[data-id="${id}"]`);
+  if (el) el.classList.add('active');
+  if (id === 'decision1') document.getElementById('d-tickets').classList.add('active');
+  if (id === 'decision2') document.getElementById('d-qa').classList.add('active');
+
+  // Render detail
+  const d = details[id];
+  if (d) {
+    document.getElementById('detail-content').innerHTML = `
+      <div class="detail-title"><span>${d.icon}</span> ${d.title}</div>
+      <div class="detail-subtitle">${d.subtitle}</div>
+      <div class="detail-body">${d.html}</div>`;
+    document.getElementById('detail-card').classList.add('active');
+  }
+  current = id;
+}
+
+// Auto-select trigger on load
+window.addEventListener('load', () => setTimeout(() => select('trigger'), 300));
+</script>
+</body>
+</html>
